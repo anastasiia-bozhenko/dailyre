@@ -1,0 +1,6 @@
+{
+  "appId": "com.dailyre.app",
+  "appName": "Dailyre",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}

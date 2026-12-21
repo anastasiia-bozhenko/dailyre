@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dailyre</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #263449;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --green: #34d399;
+      --red: #f87171;
+      --amber: #fbbf24;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+      line-height: 1.45;
+    }
+    header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(8px);
+      z-index: 10;
+    }
+    header h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.4px; }
+    header .badge {
+      font-size: 12px;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      padding: 4px 10px;
+      border-radius: 99px;
+    }
+    main { max-width: 600px; margin: 0 auto; padding: 16px; }
+    .tab { display: none; }
+    .tab.active { display: block; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card h2 {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    input[type="number"], input[type="text"], input[type="date"], textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 15px;
+      outline: none;
+    }
+    input:focus, textarea:focus { border-color: var(--accent); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 14px;
+      color: var(--amber);
+      cursor: pointer;
+    }
+    .check-row input { width: 18px; height: 18px; accent-color: var(--amber); }
+    .btn {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      width: 100%;
+    }
+    .btn-sm { padding: 7px 12px; font-size: 13px; width: auto; }
+    .btn-secondary { background: var(--card-hover); color: var(--text); border: 1px solid var(--border); }
+    .btn-green { background: var(--green); color: #064e3b; }
+    .btn-red { background: transparent; color: var(--red); border: 1px solid var(--red); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chip {
+      padding: 6px 12px;
+      border-radius: 99px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .chip.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    .chip .del { font-size: 14px; opacity: 0.6; }
+    .idea-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .idea-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .stat-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      margin-top: 10px;
+    }
+    nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 0 14px;
+      z-index: 20;
+    }
+    nav button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 6px 16px;
+    }
+    nav button.active { color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 7px 4px; text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    .toast {
+      position: fixed;
+      top: 70px; left: 50%;
+      transform: translateX(-50%);
+      background: var(--green);
+      color: #064e3b;
+      padding: 8px 16px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 600;
+      display: none;
+      z-index: 100;
+    }
+    .print-only { display: none; }
+    @media print {
+      body { background: #fff; color: #000; padding: 0; }
+      header, nav, .no-print { display: none !important; }
+      .print-only { display: block; }
+      .tab { display: block !important; }
+      #tab-today { display: none !important; }
+      .card { background: #fff; border: 1px solid #ccc; color: #000; break-inside: avoid; }
+      th, td { border-bottom: 1px solid #ddd; color: #000; }
+      canvas { max-height: 240px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Dailyre</h1>
+  <span class="badge" id="baseStatus">Auto baseline</span>
+</header>
+
+<div class="toast" id="toast">Saved</div>
+
+<main>
+  <!-- TODAY TAB -->
+  <section id="tab-today" class="tab active">
+    <div class="card">
+      <div class="row" style="justify-content: space-between;">
+        <label style="margin:0;">Date</label>
+        <input type="date" id="entryDate" style="width:auto;" />
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Objective Telemetry</h2>
+      <div class="grid-2">
+        <div>
+          <label>Sleep (hours)</label>
+          <input type="number" step="0.25" id="sleepHours" placeholder="7.5" />
+        </div>
+        <div>
+          <label>Unplanned Txns (count)</label>
+          <input type="number" step="1" id="transactions" placeholder="0" />
+        </div>
+        <div>
+          <label>Activity (steps / min)</label>
+          <input type="number" step="1" id="activity" placeholder="5000" />
+        </div>
+        <div>
+          <label>Manual Lag (min, optional)</label>
+          <input type="number" step="1" id="manualLag" placeholder="auto" />
+        </div>
+      </div>
+      <label class="check-row">
+        <input type="checkbox" id="airRaidAlert" />
+        Air Raid Alert / external sleep disruption
+      </label>
+      <label class="check-row" style="color: var(--muted);">
+        <input type="checkbox" id="nightScreen" />
+        Screen active 02:00–05:00
+      </label>
+    </div>
+
+    <div class="card">
+      <h2>Action Log (Idea → Start → Done)</h2>
+      <div class="row">
+        <input type="text" id="newIdeaText" placeholder="Add an idea or task..." />
+        <button class="btn btn-sm" onclick="addIdea()">Add</button>
+      </div>
+      <div id="ideasList"></div>
+      <div class="stat-line" id="ideaStats">
+        <span>Avg lag: —</span>
+        <span>Done: 0/0 · Pending: 0</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Custom Flags</h2>
+      <div class="row">
+        <input type="text" id="newFlagText" placeholder="e.g. anxiety, numbness..." />
+        <button class="btn btn-sm btn-secondary" onclick="addCustomFlag()">+ Flag</button>
+      </div>
+      <div class="chips" id="flagsContainer"></div>
+    </div>
+
+    <div class="card">
+      <h2>Notes (optional)</h2>
+      <textarea id="notes" rows="2" placeholder="Any context..."></textarea>
+    </div>
+
+    <button class="btn" onclick="saveDay()">Save Day</button>
+  </section>
+
+  <!-- CHART TAB -->
+  <section id="tab-chart" class="tab">
+    <div class="card">
+      <h2>Composite Velocity Index (V)</h2>
+      <canvas id="mainChart"></canvas>
+      <div class="row" style="margin-top: 10px; justify-content: space-between;">
+        <button class="btn btn-sm btn-secondary" onclick="setRange(14)">14d</button>
+        <button class="btn btn-sm btn-secondary" onclick="setRange(30)">30d</button>
+        <button class="btn btn-sm btn-secondary" onclick="setRange(90)">90d</button>
+      </div>
+    </div>
+
+    <div class="card no-print">
+      <h2>Baseline (Reference Period)</h2>
+      <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
+        Pick a stable period (remission) to lock Median &amp; MAD. Air-raid days are excluded automatically.
+      </p>
+      <div class="grid-2">
+        <div>
+          <label>Start date</label>
+          <input type="date" id="refStart" />
+        </div>
+        <div>
+          <label>End date</label>
+          <input type="date" id="refEnd" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn btn-sm" onclick="saveBaseline()">Lock Reference</button>
+        <button class="btn btn-sm btn-secondary" onclick="clearBaseline()">Use Auto</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Sleep (hours)</h2>
+      <canvas id="sleepChart"></canvas>
+    </div>
+  </section>
+
+  <!-- REPORT TAB -->
+  <section id="tab-report" class="tab">
+    <div class="print-only" style="margin-bottom:14px;">
+      <h1>Dailyre — Telemetry Report</h1>
+      <p id="printMeta" style="font-size:12px; color:#555;"></p>
+    </div>
+
+    <div class="card no-print">
+      <h2>Export &amp; Backup</h2>
+      <div class="row" style="flex-wrap:wrap;">
+        <button class="btn btn-sm" onclick="exportPDF()">Print / Save PDF</button>
+        <button class="btn btn-sm btn-secondary" onclick="exportJSON()">Backup JSON</button>
+        <label class="btn btn-sm btn-secondary" style="margin:0; cursor:pointer;">
+          Restore JSON
+          <input type="file" accept=".json" onchange="importJSON(event)" style="display:none;" />
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Daily Log Summary</h2>
+      <div style="overflow-x:auto;">
+        <table id="reportTable">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>V</th>
+              <th>Sleep</th>
+              <th>Lag (m)</th>
+              <th>Txns</th>
+              <th>Act</th>
+              <th>Flags / Notes</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button class="active" onclick="switchTab('today', this)">Today</button>
+  <button onclick="switchTab('chart', this)">Chart</button>
+  <button onclick="switchTab('report', this)">Report</button>
+</nav>
+
+<script>
+  const STORAGE_KEY = 'dailyre_data_v1';
+  let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || {
+    entries: {},
+    customFlags: [],
+    baseline: null // { start: 'YYYY-MM-DD', end: 'YYYY-MM-DD' }
+  };
+  let chartRange = 30;
+  let mainChartInstance = null;
+  let sleepChartInstance = null;
+
+  const todayISO = () => new Date().toISOString().slice(0, 10);
+  const dateInput = document.getElementById('entryDate');
+  dateInput.value = todayISO();
+  dateInput.addEventListener('change', loadDay);
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    setTimeout(() => t.style.display = 'none', 1800);
+  }
+
+  function ensureEntry(date) {
+    if (!state.entries[date]) {
+      state.entries[date] = {
+        sleep: '',
+        transactions: '',
+        activity: '',
+        manualLag: '',
+        airRaid: false,
+        nightScreen: false,
+        flags: [],
+        notes: '',
+        ideas: []
+      };
+    }
+    return state.entries[date];
+  }
+
+  function loadDay() {
+    const e = ensureEntry(dateInput.value);
+    document.getElementById('sleepHours').value = e.sleep ?? '';
+    document.getElementById('transactions').value = e.transactions ?? '';
+    document.getElementById('activity').value = e.activity ?? '';
+    document.getElementById('manualLag').value = e.manualLag ?? '';
+    document.getElementById('airRaidAlert').checked = !!e.airRaid;
+    document.getElementById('nightScreen').checked = !!e.nightScreen;
+    document.getElementById('notes').value = e.notes || '';
+    renderFlags();
+    renderIdeas();
+  }
+
+  function saveDay() {
+    const e = ensureEntry(dateInput.value);
+    e.sleep = document.getElementById('sleepHours').value;
+    e.transactions = document.getElementById('transactions').value;
+    e.activity = document.getElementById('activity').value;
+    e.manualLag = document.getElementById('manualLag').value;
+    e.airRaid = document.getElementById('airRaidAlert').checked;
+    e.nightScreen = document.getElementById('nightScreen').checked;
+    e.notes = document.getElementById('notes').value.trim();
+    saveState();
+    showToast('Saved');
+  }
+
+  // Dynamic Flags
+  function addCustomFlag() {
+    const input = document.getElementById('newFlagText');
+    const val = input.value.trim();
+    if (!val) return;
+    if (!state.customFlags.includes(val)) state.customFlags.push(val);
+    const e = ensureEntry(dateInput.value);
+    if (!e.flags.includes(val)) e.flags.push(val);
+    input.value = '';
+    saveState();
+    renderFlags();
+  }
+
+  function toggleFlag(flag) {
+    const e = ensureEntry(dateInput.value);
+    if (e.flags.includes(flag)) {
+      e.flags = e.flags.filter(f => f !== flag);
+    } else {
+      e.flags.push(flag);
+    }
+    saveState();
+    renderFlags();
+  }
+
+  function deleteCustomFlag(flag, ev) {
+    ev.stopPropagation();
+    state.customFlags = state.customFlags.filter(f => f !== flag);
+    Object.values(state.entries).forEach(ent => {
+      ent.flags = (ent.flags || []).filter(f => f !== flag);
+    });
+    saveState();
+    renderFlags();
+  }
+
+  function renderFlags() {
+    const c = document.getElementById('flagsContainer');
+    const e = ensureEntry(dateInput.value);
+    c.innerHTML = '';
+    state.customFlags.forEach(flag => {
+      const chip = document.createElement('span');
+      chip.className = 'chip' + (e.flags.includes(flag) ? ' active' : '');
+      chip.innerHTML = `${flag} <span class="del" title="Remove">&times;</span>`;
+      chip.onclick = () => toggleFlag(flag);
+      chip.querySelector('.del').onclick = (ev) => deleteCustomFlag(flag, ev);
+      c.appendChild(chip);
+    });
+  }
+
+  // Idea -> Start -> Done tracker
+  function addIdea() {
+    const input = document.getElementById('newIdeaText');
+    const text = input.value.trim();
+    if (!text) return;
+    const e = ensureEntry(dateInput.value);
+    e.ideas.push({ id: Date.now(), text, createdAt: Date.now(), startedAt: null, doneAt: null });
+    input.value = '';
+    saveState();
+    renderIdeas();
+  }
+
+  function startIdea(id) {
+    const e = ensureEntry(dateInput.value);
+    const idea = e.ideas.find(i => i.id === id);
+    if (idea && !idea.startedAt) idea.startedAt = Date.now();
+    saveState();
+    renderIdeas();
+  }
+
+  function doneIdea(id) {
+    const e = ensureEntry(dateInput.value);
+    const idea = e.ideas.find(i => i.id === id);
+    if (idea) {
+      if (!idea.startedAt) idea.startedAt = Date.now();
+      idea.doneAt = Date.now();
+    }
+    saveState();
+    renderIdeas();
+  }
+
+  function removeIdea(id) {
+    const e = ensureEntry(dateInput.value);
+    e.ideas = e.ideas.filter(i => i.id !== id);
+    saveState();
+    renderIdeas();
+  }
+
+  function calcDayLag(e) {
+    const lags = (e.ideas || [])
+      .filter(i => i.startedAt)
+      .map(i => Math.max(0, Math.round((i.startedAt - i.createdAt) / 60000)));
+    if (lags.length > 0) return Math.round(lags.reduce((a, b) => a + b, 0) / lags.length);
+    if (e.manualLag !== '' && e.manualLag !== null && !isNaN(e.manualLag)) return Number(e.manualLag);
+    return null;
+  }
+
+  function renderIdeas() {
+    const e = ensureEntry(dateInput.value);
+    const list = document.getElementById('ideasList');
+    list.innerHTML = '';
+    let lags = [], doneCount = 0, pendingCount = 0;
+
+    (e.ideas || []).forEach(idea => {
+      const lag = idea.startedAt ? Math.max(0, Math.round((idea.startedAt - idea.createdAt) / 60000)) : null;
+      if (lag !== null) lags.push(lag);
+      else pendingCount++;
+      if (idea.doneAt) doneCount++;
+
+      const timeStr = (ts) => new Date(ts).toTimeString().slice(0, 5);
+      const div = document.createElement('div');
+      div.className = 'idea-item';
+      div.innerHTML = `
+        <div style="flex:1;">
+          <div style="font-size:14px; ${idea.doneAt ? 'text-decoration:line-through; color:var(--muted);' : ''}">${idea.text}</div>
+          <div class="idea-meta">
+            ${timeStr(idea.createdAt)} ${idea.startedAt ? '→ ' + timeStr(idea.startedAt) + ' (' + lag + 'm lag)' : '· pending'}
+          </div>
+        </div>
+        <div class="row">
+          ${!idea.startedAt ? `<button class="btn btn-sm" onclick="startIdea(${idea.id})">Start</button>` : ''}
+          ${!idea.doneAt ? `<button class="btn btn-sm btn-green" onclick="doneIdea(${idea.id})">Done</button>` : ''}
+          <button class="btn btn-sm btn-red" onclick="removeIdea(${idea.id})">&times;</button>
+        </div>
+      `;
+      list.appendChild(div);
+    });
+
+    const avg = lags.length ? Math.round(lags.reduce((a, b) => a + b, 0) / lags.length) + 'm' : '—';
+    document.getElementById('ideaStats').innerHTML = `
+      <span>Avg lag: ${avg}</span>
+      <span>Done: ${doneCount}/${(e.ideas || []).length} · Pending: ${pendingCount}</span>
+    `;
+  }
+
+  // Statistics: Median & MAD with floor
+  function median(arr) {
+    if (!arr.length) return null;
+    const s = [...arr].sort((a, b) => a - b);
+    const mid = Math.floor(s.length / 2);
+    return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  }
+
+  function mad(arr, med, floor) {
+    if (!arr.length || med === null) return floor;
+    const devs = arr.map(v => Math.abs(v - med));
+    const m = median(devs) * 1.4826;
+    return Math.max(m || 0, floor);
+  }
+
+  function getStats() {
+    let dates = Object.keys(state.entries).sort();
+    if (state.baseline && state.baseline.start && state.baseline.end) {
+      dates = dates.filter(d => d >= state.baseline.start && d <= state.baseline.end);
+    }
+    const clean = dates.map(d => state.entries[d]).filter(e => !e.airRaid);
+
+    const sleeps = clean.map(e => e.sleep !== '' ? Number(e.sleep) : null).filter(v => v !== null && !isNaN(v));
+    const lags = clean.map(calcDayLag).filter(v => v !== null && !isNaN(v));
+    const txns = clean.map(e => e.transactions !== '' ? Number(e.transactions) : null).filter(v => v !== null && !isNaN(v));
+    const acts = clean.map(e => e.activity !== '' ? Number(e.activity) : null).filter(v => v !== null && !isNaN(v));
+
+    const ms = median(sleeps), ml = median(lags), mt = median(txns), ma = median(acts);
+    return {
+      sleep: { med: ms, sigma: mad(sleeps, ms, 0.5) },
+      lag: { med: ml, sigma: mad(lags, ml, 15) },
+      txn: { med: mt, sigma: mad(txns, mt, 1) },
+      act: { med: ma, sigma: mad(acts, ma, 1000) }
+    };
+  }
+
+  function computeV(e, st) {
+    let sum = 0, wSum = 0;
+    const z = (val, stat, w, invert = false) => {
+      if (val === null || val === '' || isNaN(val) || stat.med === null) return;
+      const raw = (Number(val) - stat.med) / stat.sigma;
+      sum += (invert ? -raw : raw) * w;
+      wSum += w;
+    };
+    if (!e.airRaid) z(e.sleep, st.sleep, 0.35, true);
+    z(calcDayLag(e), st.lag, 0.30, true);
+    z(e.transactions, st.txn, 0.20, false);
+    z(e.activity, st.act, 0.15, false);
+    return wSum > 0 ? +(sum / wSum).toFixed(2) : null;
+  }
+
+  function saveBaseline() {
+    const start = document.getElementById('refStart').value;
+    const end = document.getElementById('refEnd').value;
+    if (!start || !end) return;
+    state.baseline = { start, end };
+    saveState();
+    updateBaselineBadge();
+    renderCharts();
+    showToast('Baseline locked');
+  }
+
+  function clearBaseline() {
+    state.baseline = null;
+    saveState();
+    updateBaselineBadge();
+    renderCharts();
+    showToast('Using auto baseline');
+  }
+
+  function updateBaselineBadge() {
+    const b = document.getElementById('baseStatus');
+    if (state.baseline) {
+      b.textContent = `Ref: ${state.baseline.start.slice(5)}–${state.baseline.end.slice(5)}`;
+    } else {
+      b.textContent = 'Auto baseline';
+    }
+  }
+
+  function setRange(r) {
+    chartRange = r;
+    renderCharts();
+  }
+
+  function renderCharts() {
+    const st = getStats();
+    const dates = Object.keys(state.entries).sort().slice(-chartRange);
+    const vVals = dates.map(d => computeV(state.entries[d], st));
+    const sVals = dates.map(d => state.entries[d].sleep !== '' ? Number(state.entries[d].sleep) : null);
+
+    const commonOpts = {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } },
+        y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+      }
+    };
+
+    if (mainChartInstance) mainChartInstance.destroy();
+    mainChartInstance = new Chart(document.getElementById('mainChart'), {
+      type: 'line',
+      data: {
+        labels: dates.map(d => d.slice(5)),
+        datasets: [{
+          data: vVals,
+          borderColor: '#38bdf8',
+          backgroundColor: 'rgba(56,189,248,0.15)',
+          tension: 0.3,
+          fill: true,
+          spanGaps: true
+        }]
+      },
+      options: commonOpts
+    });
+
+    if (sleepChartInstance) sleepChartInstance.destroy();
+    sleepChartInstance = new Chart(document.getElementById('sleepChart'), {
+      type: 'line',
+      data: {
+        labels: dates.map(d => d.slice(5)),
+        datasets: [{
+          data: sVals,
+          borderColor: '#34d399',
+          tension: 0.3,
+          spanGaps: true
+        }]
+      },
+      options: commonOpts
+    });
+  }
+
+  function renderReport() {
+    const st = getStats();
+    const dates = Object.keys(state.entries).sort().reverse();
+    const tbody = document.querySelector('#reportTable tbody');
+    tbody.innerHTML = '';
+    dates.forEach(d => {
+      const e = state.entries[d];
+      const v = computeV(e, st);
+      const lag = calcDayLag(e);
+      const flags = [...(e.flags || [])];
+      if (e.airRaid) flags.unshift('⚠ Air Raid');
+      if (e.nightScreen) flags.push('Night screen');
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${d}</td>
+        <td><b>${v !== null ? v : '—'}</b></td>
+        <td>${e.sleep || '—'}</td>
+        <td>${lag !== null ? lag : '—'}</td>
+        <td>${e.transactions !== '' ? e.transactions : '—'}</td>
+        <td>${e.activity || '—'}</td>
+        <td>${flags.join(', ')}${e.notes ? (flags.length ? ' · ' : '') + e.notes : ''}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+    document.getElementById('printMeta').textContent = state.baseline
+      ? `Baseline reference period: ${state.baseline.start} to ${state.baseline.end} | Generated: ${todayISO()}`
+      : `Baseline: Auto (all clean entries) | Generated: ${todayISO()}`;
+  }
+
+  function exportPDF() {
+    renderCharts();
+    renderReport();
+    setTimeout(() => window.print(), 200);
+  }
+
+  function exportJSON() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `dailyre-backup-${todayISO()}.json`;
+    a.click();
+  }
+
+  function importJSON(ev) {
+    const file = ev.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        state = JSON.parse(reader.result);
+        saveState();
+        loadDay();
+        updateBaselineBadge();
+        showToast('Restored');
+      } catch {
+        alert('Invalid backup file');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function switchTab(name, btn) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    btn.classList.add('active');
+    if (name === 'chart') renderCharts();
+    if (name === 'report') renderReport();
+  }
+
+  // Init
+  updateBaselineBadge();
+  loadDay();
+</script>
+</body>
+</html>
