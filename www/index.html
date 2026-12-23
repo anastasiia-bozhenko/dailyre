@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Dailyre</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -13,7 +14,6 @@
       --text: #f1f5f9;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --accent-dark: #0284c7;
       --green: #34d399;
       --red: #f87171;
       --amber: #fbbf24;
@@ -75,6 +75,20 @@
       font-size: 15px;
       outline: none;
     }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .slider-row { margin-bottom: 12px; }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .slider-head b { color: var(--text); }
     input:focus, textarea:focus { border-color: var(--accent); }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .row { display: flex; gap: 8px; align-items: center; }
@@ -133,7 +147,16 @@
       align-items: center;
       gap: 8px;
     }
+    .idea-item.carried { border-color: rgba(251, 191, 36, 0.5); }
     .idea-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .carried-tag {
+      font-size: 11px;
+      color: var(--amber);
+      background: rgba(251, 191, 36, 0.12);
+      padding: 1px 6px;
+      border-radius: 6px;
+      margin-left: 4px;
+    }
     .stat-line {
       display: flex;
       justify-content: space-between;
@@ -142,6 +165,17 @@
       padding-top: 8px;
       border-top: 1px solid var(--border);
       margin-top: 10px;
+    }
+    .formula-box {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--accent);
+      margin: 6px 0 10px;
+      overflow-x: auto;
     }
     nav {
       position: fixed;
@@ -163,8 +197,8 @@
       padding: 6px 16px;
     }
     nav button.active { color: var(--accent); }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
-    th, td { border-bottom: 1px solid var(--border); padding: 7px 4px; text-align: left; vertical-align: top; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 10px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 6px 4px; text-align: left; vertical-align: top; }
     th { color: var(--muted); font-weight: 600; }
     .toast {
       position: fixed;
@@ -179,17 +213,26 @@
       display: none;
       z-index: 100;
     }
-    .print-only { display: none; }
-    @media print {
-      body { background: #fff; color: #000; padding: 0; }
-      header, nav, .no-print { display: none !important; }
-      .print-only { display: block; }
-      .tab { display: block !important; }
-      #tab-today { display: none !important; }
-      .card { background: #fff; border: 1px solid #ccc; color: #000; break-inside: avoid; }
-      th, td { border-bottom: 1px solid #ddd; color: #000; }
-      canvas { max-height: 240px; }
+    #pdfExportArea {
+      background: #fff;
+      color: #0f172a;
+      padding: 18px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
+    #pdfExportArea h1 { font-size: 18px; margin-bottom: 4px; }
+    #pdfExportArea p { font-size: 10px; color: #475569; margin-bottom: 10px; }
+    #pdfExportArea .formula-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      color: #0f172a;
+      padding: 6px 8px;
+      font-family: monospace;
+      font-size: 9px;
+      margin: 6px 0 10px;
+    }
+    #pdfExportArea table { width: 100%; border-collapse: collapse; font-size: 9px; }
+    #pdfExportArea th, #pdfExportArea td { border: 1px solid #cbd5e1; padding: 4px 5px; color: #0f172a; text-align: left; }
+    #pdfExportArea th { background: #f1f5f9; }
   </style>
 </head>
 <body>
@@ -212,11 +255,31 @@
     </div>
 
     <div class="card">
+      <h2>Subjective Check-in (not in V formula)</h2>
+      <div class="slider-row">
+        <div class="slider-head"><span>Mood (-3 to +3)</span><b id="moodVal">—</b></div>
+        <input type="range" id="subjMood" min="-3" max="3" step="1" value="0" oninput="onSlider('subjMood','moodVal','mood')" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>Perceived Energy (-3 to +3)</span><b id="energyVal">—</b></div>
+        <input type="range" id="subjEnergy" min="-3" max="3" step="1" value="0" oninput="onSlider('subjEnergy','energyVal','energy')" />
+      </div>
+      <div class="slider-row" style="margin-bottom:0;">
+        <div class="slider-head"><span>Anxiety / Irritability (0 to +3)</span><b id="anxVal">—</b></div>
+        <input type="range" id="subjAnx" min="0" max="3" step="1" value="0" oninput="onSlider('subjAnx','anxVal','anx')" />
+      </div>
+    </div>
+
+    <div class="card">
       <h2>Objective Telemetry</h2>
       <div class="grid-2">
         <div>
           <label>Sleep (hours)</label>
           <input type="number" step="0.25" id="sleepHours" placeholder="7.5" />
+        </div>
+        <div>
+          <label>Wake-up lag (min)</label>
+          <input type="number" step="1" id="wakeLag" placeholder="10" />
         </div>
         <div>
           <label>Unplanned Txns (count)</label>
@@ -225,10 +288,6 @@
         <div>
           <label>Activity (steps / min)</label>
           <input type="number" step="1" id="activity" placeholder="5000" />
-        </div>
-        <div>
-          <label>Manual Lag (min, optional)</label>
-          <input type="number" step="1" id="manualLag" placeholder="auto" />
         </div>
       </div>
       <label class="check-row">
@@ -249,8 +308,8 @@
       </div>
       <div id="ideasList"></div>
       <div class="stat-line" id="ideaStats">
-        <span>Avg lag: —</span>
-        <span>Done: 0/0 · Pending: 0</span>
+        <span>Task lag: —</span>
+        <span>Done: 0 · Open: 0</span>
       </div>
     </div>
 
@@ -274,7 +333,7 @@
   <!-- CHART TAB -->
   <section id="tab-chart" class="tab">
     <div class="card">
-      <h2>Composite Velocity Index (V)</h2>
+      <h2>Objective V vs. Subjective Mood</h2>
       <canvas id="mainChart"></canvas>
       <div class="row" style="margin-top: 10px; justify-content: space-between;">
         <button class="btn btn-sm btn-secondary" onclick="setRange(14)">14d</button>
@@ -283,7 +342,7 @@
       </div>
     </div>
 
-    <div class="card no-print">
+    <div class="card">
       <h2>Baseline (Reference Period)</h2>
       <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
         Pick a stable period (remission) to lock Median &amp; MAD. Air-raid days are excluded automatically.
@@ -312,21 +371,21 @@
 
   <!-- REPORT TAB -->
   <section id="tab-report" class="tab">
-    <div class="print-only" style="margin-bottom:14px;">
-      <h1>Dailyre — Telemetry Report</h1>
-      <p id="printMeta" style="font-size:12px; color:#555;"></p>
-    </div>
-
-    <div class="card no-print">
+    <div class="card">
       <h2>Export &amp; Backup</h2>
       <div class="row" style="flex-wrap:wrap;">
-        <button class="btn btn-sm" onclick="exportPDF()">Print / Save PDF</button>
+        <button class="btn btn-sm" onclick="exportPDF()">Save PDF</button>
         <button class="btn btn-sm btn-secondary" onclick="exportJSON()">Backup JSON</button>
         <label class="btn btn-sm btn-secondary" style="margin:0; cursor:pointer;">
           Restore JSON
           <input type="file" accept=".json" onchange="importJSON(event)" style="display:none;" />
         </label>
       </div>
+    </div>
+
+    <div class="card" id="methodologyCard">
+      <h2>Methodology &amp; Baseline</h2>
+      <div id="methodologyContent" style="font-size:12px; color:var(--muted); line-height:1.5;"></div>
     </div>
 
     <div class="card">
@@ -337,8 +396,11 @@
             <tr>
               <th>Date</th>
               <th>V</th>
+              <th>Mood/En/Ax</th>
               <th>Sleep</th>
-              <th>Lag (m)</th>
+              <th>Wake</th>
+              <th>Task</th>
+              <th>Comp%</th>
               <th>Txns</th>
               <th>Act</th>
               <th>Flags / Notes</th>
@@ -351,6 +413,10 @@
   </section>
 </main>
 
+<div style="position:fixed; left:-9999px; top:0; width:780px;">
+  <div id="pdfExportArea"></div>
+</div>
+
 <nav>
   <button class="active" onclick="switchTab('today', this)">Today</button>
   <button onclick="switchTab('chart', this)">Chart</button>
@@ -362,13 +428,37 @@
   let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || {
     entries: {},
     customFlags: [],
-    baseline: null // { start: 'YYYY-MM-DD', end: 'YYYY-MM-DD' }
+    baseline: null,
+    ideas: []
   };
   let chartRange = 30;
   let mainChartInstance = null;
   let sleepChartInstance = null;
 
   const todayISO = () => new Date().toISOString().slice(0, 10);
+  const toISO = (ts) => new Date(ts).toISOString().slice(0, 10);
+
+  function migrateData() {
+    if (!Array.isArray(state.ideas)) state.ideas = [];
+    let changed = false;
+    Object.entries(state.entries || {}).forEach(([date, ent]) => {
+      if (Array.isArray(ent.ideas) && ent.ideas.length > 0) {
+        ent.ideas.forEach(old => {
+          if (!state.ideas.some(i => i.id === old.id)) {
+            state.ideas.push({ ...old, createdDate: old.createdDate || date });
+          }
+        });
+        ent.ideas = [];
+        changed = true;
+      }
+      if (ent.manualLag !== undefined && ent.wakeLag === undefined) {
+        ent.wakeLag = ent.manualLag;
+        changed = true;
+      }
+    });
+    if (changed) saveState();
+  }
+
   const dateInput = document.getElementById('entryDate');
   dateInput.value = todayISO();
   dateInput.addEventListener('change', loadDay);
@@ -388,28 +478,49 @@
     if (!state.entries[date]) {
       state.entries[date] = {
         sleep: '',
+        wakeLag: '',
         transactions: '',
         activity: '',
-        manualLag: '',
         airRaid: false,
         nightScreen: false,
+        subjMood: null,
+        subjEnergy: null,
+        subjAnx: null,
         flags: [],
-        notes: '',
-        ideas: []
+        notes: ''
       };
     }
     return state.entries[date];
   }
 
+  function onSlider(inputId, labelId, key) {
+    const val = Number(document.getElementById(inputId).value);
+    const e = ensureEntry(dateInput.value);
+    if (key === 'mood') e.subjMood = val;
+    if (key === 'energy') e.subjEnergy = val;
+    if (key === 'anx') e.subjAnx = val;
+    document.getElementById(labelId).textContent = (val > 0 ? '+' : '') + val;
+    saveState();
+  }
+
   function loadDay() {
     const e = ensureEntry(dateInput.value);
     document.getElementById('sleepHours').value = e.sleep ?? '';
+    document.getElementById('wakeLag').value = e.wakeLag ?? '';
     document.getElementById('transactions').value = e.transactions ?? '';
     document.getElementById('activity').value = e.activity ?? '';
-    document.getElementById('manualLag').value = e.manualLag ?? '';
     document.getElementById('airRaidAlert').checked = !!e.airRaid;
     document.getElementById('nightScreen').checked = !!e.nightScreen;
     document.getElementById('notes').value = e.notes || '';
+
+    const fmtS = (v) => v === null || v === undefined ? '—' : ((v > 0 ? '+' : '') + v);
+    document.getElementById('subjMood').value = e.subjMood ?? 0;
+    document.getElementById('moodVal').textContent = fmtS(e.subjMood);
+    document.getElementById('subjEnergy').value = e.subjEnergy ?? 0;
+    document.getElementById('energyVal').textContent = fmtS(e.subjEnergy);
+    document.getElementById('subjAnx').value = e.subjAnx ?? 0;
+    document.getElementById('anxVal').textContent = fmtS(e.subjAnx);
+
     renderFlags();
     renderIdeas();
   }
@@ -417,9 +528,9 @@
   function saveDay() {
     const e = ensureEntry(dateInput.value);
     e.sleep = document.getElementById('sleepHours').value;
+    e.wakeLag = document.getElementById('wakeLag').value;
     e.transactions = document.getElementById('transactions').value;
     e.activity = document.getElementById('activity').value;
-    e.manualLag = document.getElementById('manualLag').value;
     e.airRaid = document.getElementById('airRaidAlert').checked;
     e.nightScreen = document.getElementById('nightScreen').checked;
     e.notes = document.getElementById('notes').value.trim();
@@ -427,7 +538,6 @@
     showToast('Saved');
   }
 
-  // Dynamic Flags
   function addCustomFlag() {
     const input = document.getElementById('newFlagText');
     const val = input.value.trim();
@@ -442,11 +552,7 @@
 
   function toggleFlag(flag) {
     const e = ensureEntry(dateInput.value);
-    if (e.flags.includes(flag)) {
-      e.flags = e.flags.filter(f => f !== flag);
-    } else {
-      e.flags.push(flag);
-    }
+    e.flags = e.flags.includes(flag) ? e.flags.filter(f => f !== flag) : [...e.flags, flag];
     saveState();
     renderFlags();
   }
@@ -475,73 +581,99 @@
     });
   }
 
-  // Idea -> Start -> Done tracker
   function addIdea() {
     const input = document.getElementById('newIdeaText');
     const text = input.value.trim();
     if (!text) return;
-    const e = ensureEntry(dateInput.value);
-    e.ideas.push({ id: Date.now(), text, createdAt: Date.now(), startedAt: null, doneAt: null });
+    state.ideas.push({
+      id: Date.now(),
+      text,
+      createdDate: dateInput.value,
+      createdAt: Date.now(),
+      startedAt: null,
+      doneAt: null,
+      doneDate: null
+    });
     input.value = '';
     saveState();
     renderIdeas();
   }
 
   function startIdea(id) {
-    const e = ensureEntry(dateInput.value);
-    const idea = e.ideas.find(i => i.id === id);
+    const idea = state.ideas.find(i => i.id === id);
     if (idea && !idea.startedAt) idea.startedAt = Date.now();
     saveState();
     renderIdeas();
   }
 
   function doneIdea(id) {
-    const e = ensureEntry(dateInput.value);
-    const idea = e.ideas.find(i => i.id === id);
+    const idea = state.ideas.find(i => i.id === id);
     if (idea) {
       if (!idea.startedAt) idea.startedAt = Date.now();
       idea.doneAt = Date.now();
+      idea.doneDate = dateInput.value;
     }
     saveState();
     renderIdeas();
   }
 
   function removeIdea(id) {
-    const e = ensureEntry(dateInput.value);
-    e.ideas = e.ideas.filter(i => i.id !== id);
+    state.ideas = state.ideas.filter(i => i.id !== id);
     saveState();
     renderIdeas();
   }
 
-  function calcDayLag(e) {
-    const lags = (e.ideas || [])
-      .filter(i => i.startedAt)
+  function calcDayTaskLag(date) {
+    const lags = state.ideas
+      .filter(i => i.startedAt && (toISO(i.startedAt) === date || i.createdDate === date))
       .map(i => Math.max(0, Math.round((i.startedAt - i.createdAt) / 60000)));
-    if (lags.length > 0) return Math.round(lags.reduce((a, b) => a + b, 0) / lags.length);
-    if (e.manualLag !== '' && e.manualLag !== null && !isNaN(e.manualLag)) return Number(e.manualLag);
-    return null;
+    return lags.length ? Math.round(lags.reduce((a, b) => a + b, 0) / lags.length) : null;
+  }
+
+  function calcDayCompletion(date) {
+    const relevant = state.ideas.filter(i => {
+      const cDate = i.createdDate || toISO(i.createdAt);
+      if (!i.doneAt) return cDate <= date;
+      return (i.doneDate || toISO(i.doneAt)) === date || cDate === date;
+    });
+    if (!relevant.length) return { rate: null, done: 0, total: 0 };
+    const done = relevant.filter(i => i.doneAt && (i.doneDate || toISO(i.doneAt)) === date).length;
+    return { rate: done / relevant.length, done, total: relevant.length };
   }
 
   function renderIdeas() {
-    const e = ensureEntry(dateInput.value);
+    const curDate = dateInput.value;
     const list = document.getElementById('ideasList');
     list.innerHTML = '';
-    let lags = [], doneCount = 0, pendingCount = 0;
 
-    (e.ideas || []).forEach(idea => {
+    const visible = state.ideas.filter(i => {
+      const cDate = i.createdDate || toISO(i.createdAt);
+      if (!i.doneAt) return cDate <= curDate;
+      return (i.doneDate || toISO(i.doneAt)) === curDate || cDate === curDate;
+    });
+
+    let lags = [], doneCount = 0, openCount = 0;
+    const timeStr = (ts) => new Date(ts).toTimeString().slice(0, 5);
+
+    visible.forEach(idea => {
+      const cDate = idea.createdDate || toISO(idea.createdAt);
+      const isCarried = !idea.doneAt && cDate < curDate;
       const lag = idea.startedAt ? Math.max(0, Math.round((idea.startedAt - idea.createdAt) / 60000)) : null;
-      if (lag !== null) lags.push(lag);
-      else pendingCount++;
-      if (idea.doneAt) doneCount++;
 
-      const timeStr = (ts) => new Date(ts).toTimeString().slice(0, 5);
+      if (lag !== null && (toISO(idea.startedAt) === curDate || cDate === curDate)) lags.push(lag);
+      if (idea.doneAt) doneCount++;
+      else openCount++;
+
       const div = document.createElement('div');
-      div.className = 'idea-item';
+      div.className = 'idea-item' + (isCarried ? ' carried' : '');
       div.innerHTML = `
         <div style="flex:1;">
-          <div style="font-size:14px; ${idea.doneAt ? 'text-decoration:line-through; color:var(--muted);' : ''}">${idea.text}</div>
+          <div style="font-size:14px; ${idea.doneAt ? 'text-decoration:line-through; color:var(--muted);' : ''}">
+            ${idea.text}
+            ${isCarried ? `<span class="carried-tag">from ${cDate.slice(5)}</span>` : ''}
+          </div>
           <div class="idea-meta">
-            ${timeStr(idea.createdAt)} ${idea.startedAt ? '→ ' + timeStr(idea.startedAt) + ' (' + lag + 'm lag)' : '· pending'}
+            ${cDate.slice(5)} ${timeStr(idea.createdAt)} ${idea.startedAt ? '→ ' + timeStr(idea.startedAt) + ' (' + lag + 'm)' : '· pending'}
           </div>
         </div>
         <div class="row">
@@ -555,12 +687,11 @@
 
     const avg = lags.length ? Math.round(lags.reduce((a, b) => a + b, 0) / lags.length) + 'm' : '—';
     document.getElementById('ideaStats').innerHTML = `
-      <span>Avg lag: ${avg}</span>
-      <span>Done: ${doneCount}/${(e.ideas || []).length} · Pending: ${pendingCount}</span>
+      <span>Task lag: ${avg}</span>
+      <span>Done: ${doneCount} · Open: ${openCount}</span>
     `;
   }
 
-  // Statistics: Median & MAD with floor
   function median(arr) {
     if (!arr.length) return null;
     const s = [...arr].sort((a, b) => a - b);
@@ -571,32 +702,43 @@
   function mad(arr, med, floor) {
     if (!arr.length || med === null) return floor;
     const devs = arr.map(v => Math.abs(v - med));
-    const m = median(devs) * 1.4826;
-    return Math.max(m || 0, floor);
+    return Math.max(median(devs) * 1.4826 || 0, floor);
   }
 
   function getStats() {
-    let dates = Object.keys(state.entries).sort();
-    if (state.baseline && state.baseline.start && state.baseline.end) {
-      dates = dates.filter(d => d >= state.baseline.start && d <= state.baseline.end);
-    }
-    const clean = dates.map(d => state.entries[d]).filter(e => !e.airRaid);
+    let allDates = Object.keys(state.entries).sort();
+    let refDates = state.baseline && state.baseline.start && state.baseline.end
+      ? allDates.filter(d => d >= state.baseline.start && d <= state.baseline.end)
+      : allDates;
+    const cleanDates = refDates.filter(d => !state.entries[d].airRaid);
+    const excludedAirRaid = refDates.length - cleanDates.length;
 
-    const sleeps = clean.map(e => e.sleep !== '' ? Number(e.sleep) : null).filter(v => v !== null && !isNaN(v));
-    const lags = clean.map(calcDayLag).filter(v => v !== null && !isNaN(v));
-    const txns = clean.map(e => e.transactions !== '' ? Number(e.transactions) : null).filter(v => v !== null && !isNaN(v));
-    const acts = clean.map(e => e.activity !== '' ? Number(e.activity) : null).filter(v => v !== null && !isNaN(v));
+    const grab = (fn) => cleanDates.map(fn).filter(v => v !== null && !isNaN(v));
+    const sleeps = grab(d => state.entries[d].sleep !== '' ? Number(state.entries[d].sleep) : null);
+    const wakes = grab(d => state.entries[d].wakeLag !== '' ? Number(state.entries[d].wakeLag) : null);
+    const tasks = grab(d => calcDayTaskLag(d));
+    const comps = grab(d => calcDayCompletion(d).rate);
+    const txns = grab(d => state.entries[d].transactions !== '' ? Number(state.entries[d].transactions) : null);
+    const acts = grab(d => state.entries[d].activity !== '' ? Number(state.entries[d].activity) : null);
 
-    const ms = median(sleeps), ml = median(lags), mt = median(txns), ma = median(acts);
+    const ms = median(sleeps), mw = median(wakes), mtk = median(tasks), mc = median(comps), mt = median(txns), ma = median(acts);
     return {
-      sleep: { med: ms, sigma: mad(sleeps, ms, 0.5) },
-      lag: { med: ml, sigma: mad(lags, ml, 15) },
-      txn: { med: mt, sigma: mad(txns, mt, 1) },
-      act: { med: ma, sigma: mad(acts, ma, 1000) }
+      meta: {
+        mode: state.baseline ? 'Reference period (locked)' : 'Auto (all clean entries)',
+        range: state.baseline ? `${state.baseline.start} to ${state.baseline.end}` : (allDates.length ? `${allDates[0]} to ${allDates[allDates.length - 1]}` : 'no data'),
+        cleanDays: cleanDates.length,
+        excludedAirRaid
+      },
+      sleep: { med: ms, sigma: mad(sleeps, ms, 0.5), n: sleeps.length, floor: 0.5 },
+      wake:  { med: mw, sigma: mad(wakes, mw, 10), n: wakes.length, floor: 10 },
+      task:  { med: mtk, sigma: mad(tasks, mtk, 15), n: tasks.length, floor: 15 },
+      comp:  { med: mc, sigma: mad(comps, mc, 0.15), n: comps.length, floor: 0.15 },
+      txn:   { med: mt, sigma: mad(txns, mt, 1), n: txns.length, floor: 1 },
+      act:   { med: ma, sigma: mad(acts, ma, 1000), n: acts.length, floor: 1000 }
     };
   }
 
-  function computeV(e, st) {
+  function computeV(date, e, st) {
     let sum = 0, wSum = 0;
     const z = (val, stat, w, invert = false) => {
       if (val === null || val === '' || isNaN(val) || stat.med === null) return;
@@ -604,11 +746,40 @@
       sum += (invert ? -raw : raw) * w;
       wSum += w;
     };
-    if (!e.airRaid) z(e.sleep, st.sleep, 0.35, true);
-    z(calcDayLag(e), st.lag, 0.30, true);
-    z(e.transactions, st.txn, 0.20, false);
+    if (!e.airRaid) z(e.sleep, st.sleep, 0.30, true);
+    z(e.wakeLag, st.wake, 0.10, true);
+    z(calcDayTaskLag(date), st.task, 0.15, true);
+    z(calcDayCompletion(date).rate, st.comp, 0.15, false);
+    z(e.transactions, st.txn, 0.15, false);
     z(e.activity, st.act, 0.15, false);
     return wSum > 0 ? +(sum / wSum).toFixed(2) : null;
+  }
+
+  function buildMethodologyHTML(st) {
+    const fmt = (v) => (v !== null && v !== undefined && !isNaN(v)) ? Number(v).toFixed(2).replace(/\.00$/, '') : '—';
+    const fmtPct = (v) => (v !== null && v !== undefined && !isNaN(v)) ? Math.round(v * 100) + '%' : '—';
+    return `
+      <div><b>Source:</b> ${st.meta.mode} (${st.meta.range})</div>
+      <div><b>Sample:</b> ${st.meta.cleanDays} clean days used (${st.meta.excludedAirRaid} Air Raid Alert day(s) excluded from sleep/baseline).</div>
+      <div class="formula-box">
+        V = 0.30·(-Z_sleep) + 0.15·(-Z_taskLag) + 0.10·(-Z_wakeLag) + 0.15·Z_comp + 0.15·Z_txns + 0.15·Z_act<br/>
+        Z_i = (x_i - Median_i) / max(1.4826 · MAD_i, floor_i)
+      </div>
+      <div style="font-size:10px; margin-bottom:6px;"><i>Subjective scales (Mood, Energy, Anxiety) are tracked separately and excluded from V.</i></div>
+      <table>
+        <thead>
+          <tr><th>Metric</th><th>Weight</th><th>Median</th><th>σ (MAD)</th><th>Floor</th><th>N</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Sleep (h, inverted)</td><td>30%</td><td>${fmt(st.sleep.med)}</td><td>${fmt(st.sleep.sigma)}</td><td>${st.sleep.floor}</td><td>${st.sleep.n}</td></tr>
+          <tr><td>Task Lag (m, inverted)</td><td>15%</td><td>${fmt(st.task.med)}</td><td>${fmt(st.task.sigma)}</td><td>${st.task.floor}</td><td>${st.task.n}</td></tr>
+          <tr><td>Wake-up Lag (m, inverted)</td><td>10%</td><td>${fmt(st.wake.med)}</td><td>${fmt(st.wake.sigma)}</td><td>${st.wake.floor}</td><td>${st.wake.n}</td></tr>
+          <tr><td>Completion Rate</td><td>15%</td><td>${fmtPct(st.comp.med)}</td><td>${fmtPct(st.comp.sigma)}</td><td>${fmtPct(st.comp.floor)}</td><td>${st.comp.n}</td></tr>
+          <tr><td>Unplanned Txns</td><td>15%</td><td>${fmt(st.txn.med)}</td><td>${fmt(st.txn.sigma)}</td><td>${st.txn.floor}</td><td>${st.txn.n}</td></tr>
+          <tr><td>Activity</td><td>15%</td><td>${fmt(st.act.med)}</td><td>${fmt(st.act.sigma)}</td><td>${st.act.floor}</td><td>${st.act.n}</td></tr>
+        </tbody>
+      </table>
+    `;
   }
 
   function saveBaseline() {
@@ -632,11 +803,9 @@
 
   function updateBaselineBadge() {
     const b = document.getElementById('baseStatus');
-    if (state.baseline) {
-      b.textContent = `Ref: ${state.baseline.start.slice(5)}–${state.baseline.end.slice(5)}`;
-    } else {
-      b.textContent = 'Auto baseline';
-    }
+    b.textContent = state.baseline
+      ? `Ref: ${state.baseline.start.slice(5)}–${state.baseline.end.slice(5)}`
+      : 'Auto baseline';
   }
 
   function setRange(r) {
@@ -647,33 +816,44 @@
   function renderCharts() {
     const st = getStats();
     const dates = Object.keys(state.entries).sort().slice(-chartRange);
-    const vVals = dates.map(d => computeV(state.entries[d], st));
+    const vVals = dates.map(d => computeV(d, state.entries[d], st));
+    const mVals = dates.map(d => state.entries[d].subjMood ?? null);
     const sVals = dates.map(d => state.entries[d].sleep !== '' ? Number(state.entries[d].sleep) : null);
-
-    const commonOpts = {
-      responsive: true,
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } },
-        y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
-      }
-    };
 
     if (mainChartInstance) mainChartInstance.destroy();
     mainChartInstance = new Chart(document.getElementById('mainChart'), {
       type: 'line',
       data: {
         labels: dates.map(d => d.slice(5)),
-        datasets: [{
-          data: vVals,
-          borderColor: '#38bdf8',
-          backgroundColor: 'rgba(56,189,248,0.15)',
-          tension: 0.3,
-          fill: true,
-          spanGaps: true
-        }]
+        datasets: [
+          {
+            label: 'Objective V',
+            data: vVals,
+            borderColor: '#38bdf8',
+            backgroundColor: 'rgba(56,189,248,0.12)',
+            tension: 0.3,
+            fill: true,
+            spanGaps: true
+          },
+          {
+            label: 'Mood (subj)',
+            data: mVals,
+            borderColor: '#fbbf24',
+            borderDash: [4, 4],
+            tension: 0.3,
+            fill: false,
+            spanGaps: true
+          }
+        ]
       },
-      options: commonOpts
+      options: {
+        responsive: true,
+        plugins: { legend: { display: true, labels: { color: '#94a3b8', boxWidth: 12 } } },
+        scales: {
+          x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } },
+          y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+        }
+      }
     });
 
     if (sleepChartInstance) sleepChartInstance.destroy();
@@ -681,58 +861,128 @@
       type: 'line',
       data: {
         labels: dates.map(d => d.slice(5)),
-        datasets: [{
-          data: sVals,
-          borderColor: '#34d399',
-          tension: 0.3,
-          spanGaps: true
-        }]
+        datasets: [{ data: sVals, borderColor: '#34d399', tension: 0.3, spanGaps: true }]
       },
-      options: commonOpts
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } },
+          y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+        }
+      }
     });
+  }
+
+  function buildRowsHTML(st) {
+    const dates = Object.keys(state.entries).sort().reverse();
+    const fmtS = (v) => v === null || v === undefined ? '—' : ((v > 0 ? '+' : '') + v);
+    return dates.map(d => {
+      const e = state.entries[d];
+      const v = computeV(d, e, st);
+      const tLag = calcDayTaskLag(d);
+      const comp = calcDayCompletion(d);
+      const compStr = comp.rate !== null ? `${Math.round(comp.rate * 100)}% (${comp.done}/${comp.total})` : '—';
+      const subj = `${fmtS(e.subjMood)}/${fmtS(e.subjEnergy)}/${fmtS(e.subjAnx)}`;
+      const flags = [...(e.flags || [])];
+      if (e.airRaid) flags.unshift('Air Raid (sleep excl.)');
+      if (e.nightScreen) flags.push('Night screen');
+      return `<tr>
+        <td>${d}</td>
+        <td><b>${v !== null ? v : '—'}</b></td>
+        <td>${subj}</td>
+        <td>${e.sleep || '—'}</td>
+        <td>${e.wakeLag !== '' && e.wakeLag !== undefined ? e.wakeLag : '—'}</td>
+        <td>${tLag !== null ? tLag : '—'}</td>
+        <td>${compStr}</td>
+        <td>${e.transactions !== '' ? e.transactions : '—'}</td>
+        <td>${e.activity || '—'}</td>
+        <td>${flags.join(', ')}${e.notes ? (flags.length ? ' · ' : '') + e.notes : ''}</td>
+      </tr>`;
+    }).join('');
   }
 
   function renderReport() {
     const st = getStats();
-    const dates = Object.keys(state.entries).sort().reverse();
-    const tbody = document.querySelector('#reportTable tbody');
-    tbody.innerHTML = '';
-    dates.forEach(d => {
-      const e = state.entries[d];
-      const v = computeV(e, st);
-      const lag = calcDayLag(e);
-      const flags = [...(e.flags || [])];
-      if (e.airRaid) flags.unshift('⚠ Air Raid');
-      if (e.nightScreen) flags.push('Night screen');
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td>${d}</td>
-        <td><b>${v !== null ? v : '—'}</b></td>
-        <td>${e.sleep || '—'}</td>
-        <td>${lag !== null ? lag : '—'}</td>
-        <td>${e.transactions !== '' ? e.transactions : '—'}</td>
-        <td>${e.activity || '—'}</td>
-        <td>${flags.join(', ')}${e.notes ? (flags.length ? ' · ' : '') + e.notes : ''}</td>
-      `;
-      tbody.appendChild(tr);
+    document.getElementById('methodologyContent').innerHTML = buildMethodologyHTML(st);
+    document.querySelector('#reportTable tbody').innerHTML = buildRowsHTML(st);
+  }
+
+  async function shareFileNative(filename, base64Data) {
+    const { Filesystem, Directory } = window.Capacitor.Plugins;
+    const { Share } = window.Capacitor.Plugins;
+    const saved = await Filesystem.writeFile({
+      path: filename,
+      data: base64Data,
+      directory: Directory.Cache
     });
-    document.getElementById('printMeta').textContent = state.baseline
-      ? `Baseline reference period: ${state.baseline.start} to ${state.baseline.end} | Generated: ${todayISO()}`
-      : `Baseline: Auto (all clean entries) | Generated: ${todayISO()}`;
+    await Share.share({
+      title: filename,
+      url: saved.uri,
+      dialogTitle: 'Save or share file'
+    });
   }
 
-  function exportPDF() {
-    renderCharts();
-    renderReport();
-    setTimeout(() => window.print(), 200);
-  }
-
-  function exportJSON() {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  async function exportJSON() {
+    const jsonStr = JSON.stringify(state, null, 2);
+    const filename = `dailyre-backup-${todayISO()}.json`;
+    if (window.Capacitor && window.Capacitor.isNativePlatform()) {
+      try {
+        const base64 = btoa(unescape(encodeURIComponent(jsonStr)));
+        await shareFileNative(filename, base64);
+        showToast('Backup ready');
+      } catch (err) {
+        alert('Backup failed: ' + err.message);
+      }
+      return;
+    }
+    const blob = new Blob([jsonStr], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `dailyre-backup-${todayISO()}.json`;
+    a.download = filename;
     a.click();
+  }
+
+  async function exportPDF() {
+    if (typeof html2pdf === 'undefined') {
+      alert('PDF library failed to load (check internet connection).');
+      return;
+    }
+    const st = getStats();
+    const area = document.getElementById('pdfExportArea');
+    area.innerHTML = `
+      <h1>Dailyre — Telemetry Report</h1>
+      <p>Generated: ${todayISO()}</p>
+      <div style="margin-bottom:14px;">${buildMethodologyHTML(st)}</div>
+      <h2 style="font-size:13px; margin-bottom:6px;">Daily Log</h2>
+      <table>
+        <thead>
+          <tr><th>Date</th><th>V</th><th>Mood/En/Ax</th><th>Sleep</th><th>Wake</th><th>Task</th><th>Comp%</th><th>Txns</th><th>Act</th><th>Flags / Notes</th></tr>
+        </thead>
+        <tbody>${buildRowsHTML(st)}</tbody>
+      </table>
+    `;
+    const filename = `Dailyre-Report-${todayISO()}.pdf`;
+    const worker = html2pdf().set({
+      margin: 8,
+      filename,
+      image: { type: 'jpeg', quality: 0.95 },
+      html2canvas: { scale: 2 },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+    }).from(area);
+
+    try {
+      if (window.Capacitor && window.Capacitor.isNativePlatform()) {
+        const dataUri = await worker.outputPdf('datauristring');
+        await shareFileNative(filename, dataUri.split(',')[1]);
+        showToast('PDF ready');
+      } else {
+        await worker.save();
+        showToast('PDF saved');
+      }
+    } catch (err) {
+      alert('PDF export failed: ' + err.message);
+    }
   }
 
   function importJSON(ev) {
@@ -742,6 +992,7 @@
     reader.onload = () => {
       try {
         state = JSON.parse(reader.result);
+        migrateData();
         saveState();
         loadDay();
         updateBaselineBadge();
@@ -762,7 +1013,7 @@
     if (name === 'report') renderReport();
   }
 
-  // Init
+  migrateData();
   updateBaselineBadge();
   loadDay();
 </script>
