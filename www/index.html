@@ -908,13 +908,12 @@
     document.querySelector('#reportTable tbody').innerHTML = buildRowsHTML(st);
   }
 
-  async function shareFileNative(filename, base64Data) {
-    const { Filesystem, Directory } = window.Capacitor.Plugins;
-    const { Share } = window.Capacitor.Plugins;
+async function shareFileNative(filename, base64Data) {
+    const { Filesystem, Share } = window.Capacitor.Plugins;
     const saved = await Filesystem.writeFile({
       path: filename,
       data: base64Data,
-      directory: Directory.Cache
+      directory: 'CACHE'
     });
     await Share.share({
       title: filename,
